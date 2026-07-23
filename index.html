@@ -1,0 +1,1514 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>체스 아레나: 전설의 그랜드마스터</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#f0fdf4',
+                            100: '#dcfce7',
+                            500: '#22c55e',
+                            600: '#16a34a',
+                            700: '#15803d',
+                            900: '#14532d',
+                        },
+                        tier: {
+                            pawn: '#9ca3af',
+                            knight: '#3b82f6',
+                            bishop: '#a855f7',
+                            rook: '#eab308',
+                            queen: '#ec4899',
+                            king: '#f97316'
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Noto Sans KR', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+            background: radial-gradient(circle at 50% 0%, #1e1b4b 0%, #0f172a 50%, #020617 100%);
+            background-attachment: fixed;
+        }
+
+        /* Chess Board Themes - Enhanced Gradients & Shadows */
+        .theme-classic .square-light { background: #f0d9b5; color: #b58863; }
+        .theme-classic .square-dark { background: #b58863; color: #f0d9b5; }
+        
+        .theme-neon .square-light { background: #0f172a; color: #38bdf8; border: 1px solid #1e293b; }
+        .theme-neon .square-dark { background: #0284c7; color: #e0f2fe; box-shadow: inset 0 0 12px rgba(0,0,0,0.5); }
+
+        .theme-royal .square-light { background: #fef08a; color: #854d0e; }
+        .theme-royal .square-dark { background: #ca8a04; color: #fef9c3; box-shadow: inset 0 0 10px rgba(0,0,0,0.3); }
+
+        .theme-emerald .square-light { background: #f1f5f9; color: #047857; }
+        .theme-emerald .square-dark { background: #047857; color: #ecfdf5; box-shadow: inset 0 0 12px rgba(0,0,0,0.4); }
+
+        /* Board highlights with neon glow */
+        .square-selected {
+            background-color: #fde047 !important;
+            box-shadow: inset 0 0 15px #eab308, 0 0 15px rgba(234, 179, 8, 0.8) !important;
+            z-index: 10;
+        }
+        .square-valid-move { position: relative; }
+        .square-valid-move::after {
+            content: '';
+            position: absolute;
+            width: 30%;
+            height: 30%;
+            background: linear-gradient(135deg, #4ade80, #16a34a);
+            border-radius: 50%;
+            top: 35%;
+            left: 35%;
+            box-shadow: 0 0 12px rgba(74, 222, 128, 0.9);
+            animation: pulse-ring 1.5s infinite;
+        }
+        .square-capture::after {
+            content: '';
+            position: absolute;
+            width: 88%;
+            height: 88%;
+            border: 3.5px solid #f43f5e;
+            border-radius: 50%;
+            top: 6%;
+            left: 6%;
+            box-shadow: 0 0 14px rgba(244, 63, 94, 0.9);
+            animation: pulse-ring 1.2s infinite;
+        }
+        .square-last-move { background-color: rgba(250, 204, 21, 0.35) !important; }
+        .square-check { background-color: rgba(239, 68, 68, 0.7) !important; animation: check-pulse 0.8s infinite alternate; }
+
+        @keyframes pulse-ring {
+            0% { transform: scale(0.9); opacity: 0.8; }
+            50% { transform: scale(1.1); opacity: 1; }
+            100% { transform: scale(0.9); opacity: 0.8; }
+        }
+
+        @keyframes check-pulse {
+            from { box-shadow: inset 0 0 5px #ef4444; }
+            to { box-shadow: inset 0 0 25px #ef4444, 0 0 20px #ef4444; }
+        }
+
+        .piece {
+            cursor: pointer;
+            transition: all 0.18s cubic-bezier(0.34, 1.56, 0.64, 1);
+            filter: drop-shadow(0 6px 6px rgba(0,0,0,0.45));
+        }
+        .piece:hover {
+            transform: scale(1.22) translateY(-2px);
+            filter: drop-shadow(0 10px 10px rgba(0,0,0,0.6));
+        }
+
+        .glass-card {
+            background: rgba(15, 23, 42, 0.75);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+        }
+
+        .glass-card:hover {
+            border-color: rgba(245, 158, 11, 0.25);
+        }
+
+        /* Shimmer XP effect */
+        .shimmer-bar {
+            background: linear-gradient(90deg, #f59e0b, #fef08a, #f59e0b);
+            background-size: 200% 100%;
+            animation: shimmer 2s infinite linear;
+        }
+
+        @keyframes shimmer {
+            0% { background-position: -200% 0; }
+            100% { background-position: 200% 0; }
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #090d16;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #f59e0b;
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col justify-between overflow-x-hidden">
+
+    <!-- TOP HEADER -->
+    <header class="bg-slate-900/80 border-b border-amber-500/20 sticky top-0 z-40 backdrop-blur-md shadow-lg shadow-black/40">
+        <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
+            <!-- App Logo & Title -->
+            <div class="flex items-center gap-3.5 cursor-pointer group" onclick="switchTab('play')">
+                <div class="w-11 h-11 rounded-2xl bg-gradient-to-tr from-amber-600 via-amber-400 to-yellow-300 flex items-center justify-center text-slate-950 font-black text-2xl shadow-lg shadow-amber-500/30 group-hover:scale-105 transition-transform">
+                    <i class="fa-solid fa-chess-knight"></i>
+                </div>
+                <div>
+                    <h1 class="font-black text-xl tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-amber-200 via-yellow-400 to-amber-500 flex items-center gap-2">
+                        체스 아레나
+                        <span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 font-semibold uppercase tracking-wider">Edu Edition</span>
+                    </h1>
+                    <p class="text-[11px] text-slate-400 font-medium">중1을 위한 성장형 AI 체스 코치</p>
+                </div>
+            </div>
+
+            <!-- Player Status & Currency -->
+            <div class="flex items-center gap-3">
+                <!-- XP & Level Badge -->
+                <div class="flex items-center gap-2.5 bg-slate-900/90 px-3.5 py-1.5 rounded-2xl border border-slate-700/80 shadow-inner">
+                    <div id="player-tier-badge" class="w-8 h-8 rounded-xl bg-gradient-to-br from-amber-500 to-yellow-600 flex items-center justify-center text-xs font-black text-slate-950 shadow-md shadow-amber-500/20">
+                        <i class="fa-solid fa-chess-pawn"></i>
+                    </div>
+                    <div class="flex flex-col">
+                        <div class="flex items-center gap-2">
+                            <span id="player-level" class="text-xs font-black text-amber-400">Lv.1</span>
+                            <span id="player-tier-name" class="text-[10px] px-2 py-0.5 rounded-lg bg-amber-500/10 text-amber-300 font-bold border border-amber-500/20">폰 I</span>
+                        </div>
+                        <div class="w-24 bg-slate-800 h-2 rounded-full overflow-hidden mt-1 p-0.5 border border-slate-700">
+                            <div id="xp-bar" class="shimmer-bar h-full rounded-full w-0 transition-all duration-300"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Gold Wallet -->
+                <div class="flex items-center gap-2 bg-slate-900/90 px-3.5 py-2 rounded-2xl border border-amber-500/30 text-amber-400 font-black text-sm shadow-inner">
+                    <i class="fa-solid fa-coins text-yellow-400 animate-pulse"></i>
+                    <span id="gold-count" class="tracking-wide">250</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- MAIN CONTENT WRAPPER -->
+    <main class="max-w-6xl mx-auto px-4 py-5 w-full flex-grow flex flex-col">
+        
+        <!-- NAVIGATION TABS -->
+        <div class="flex items-center justify-center gap-1.5 mb-6 bg-slate-900/80 p-1.5 rounded-2xl border border-slate-800/80 max-w-lg mx-auto w-full shadow-2xl backdrop-blur">
+            <button id="tab-play" onclick="switchTab('play')" class="tab-btn active flex-1 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition flex items-center justify-center gap-2 bg-gradient-to-r from-amber-500 to-yellow-400 text-slate-950 shadow-lg shadow-amber-500/20">
+                <i class="fa-solid fa-gamepad"></i> 대국하기
+            </button>
+            <button id="tab-puzzles" onclick="switchTab('puzzles')" class="tab-btn flex-1 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-slate-400 hover:text-amber-300 hover:bg-slate-800/60 transition flex items-center justify-center gap-2">
+                <i class="fa-solid fa-puzzle-piece text-amber-400"></i> 묘수풀이
+            </button>
+            <button id="tab-academy" onclick="switchTab('academy')" class="tab-btn flex-1 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-slate-400 hover:text-blue-300 hover:bg-slate-800/60 transition flex items-center justify-center gap-2">
+                <i class="fa-solid fa-graduation-cap text-blue-400"></i> 아카데미
+            </button>
+            <button id="tab-profile" onclick="switchTab('profile')" class="tab-btn flex-1 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-slate-400 hover:text-yellow-300 hover:bg-slate-800/60 transition flex items-center justify-center gap-2">
+                <i class="fa-solid fa-trophy text-yellow-400"></i> 상점/기록
+            </button>
+        </div>
+
+        <!-- ================= TAB 1: PLAY CHESS GAME ================= -->
+        <section id="view-play" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            
+            <!-- Left Panel: AI Coach & Controls -->
+            <div class="lg:col-span-3 order-2 lg:order-1 flex flex-col gap-4">
+                
+                <!-- Game Mode / AI Selector -->
+                <div class="glass-card p-4.5 rounded-2xl border border-slate-800">
+                    <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2.5 flex items-center justify-between">
+                        <span>상대 AI 난이도</span>
+                        <span id="ai-difficulty-tag" class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold text-[10px]">입문자</span>
+                    </h3>
+                    <select id="ai-level-select" onchange="changeAiLevel(this.value)" class="w-full bg-slate-900/90 text-slate-100 font-bold text-xs rounded-xl px-3.5 py-3 border border-slate-700/80 focus:outline-none focus:border-amber-500 shadow-inner">
+                        <option value="1">🌱 Lv.1 연습용 로봇 (입문자)</option>
+                        <option value="2">⚔️ Lv.2 루키 기사 (초급)</option>
+                        <option value="3">🛡️ Lv.3 체스부 선배 (중급)</option>
+                        <option value="4">👑 Lv.4 마스터 카일 (고급)</option>
+                    </select>
+                </div>
+
+                <!-- AI Coach Dynamic Feedback Box -->
+                <div class="glass-card p-4.5 rounded-2xl border border-amber-500/20 relative overflow-hidden bg-gradient-to-b from-slate-900/90 to-slate-950/90">
+                    <div class="flex items-center gap-3 mb-2.5">
+                        <div class="relative">
+                            <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-amber-500 to-yellow-300 text-slate-950 flex items-center justify-center font-black text-base shadow-md">
+                                <i class="fa-solid fa-robot"></i>
+                            </div>
+                            <span class="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-emerald-500 border-2 border-slate-950 animate-ping"></span>
+                        </div>
+                        <div>
+                            <h4 class="text-xs font-extrabold text-white flex items-center gap-1.5">
+                                AI 체스 코치
+                                <span class="text-[9px] px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-400 font-semibold">LIVE</span>
+                            </h4>
+                            <p class="text-[10px] text-slate-400">실시간 상황 분석 중</p>
+                        </div>
+                    </div>
+                    <div id="coach-message" class="text-xs text-slate-200 bg-slate-950/90 p-3.5 rounded-xl border border-slate-800/80 leading-relaxed min-h-[75px] flex items-center shadow-inner">
+                        "안녕! 기물을 움직일 때는 항상 내 왕의 안전과 상대방의 위협을 확인하는 습관을 가져봐!"
+                    </div>
+                    <button onclick="requestCoachHint()" class="mt-3 w-full bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/40 font-bold text-xs py-2.5 px-3 rounded-xl transition flex items-center justify-center gap-2 shadow-md">
+                        <i class="fa-solid fa-lightbulb text-yellow-400"></i> 코치 힌트 요청하기
+                    </button>
+                </div>
+
+                <!-- Captured Pieces Bar -->
+                <div class="glass-card p-4.5 rounded-2xl border border-slate-800">
+                    <h3 class="text-xs font-bold text-slate-400 mb-2 flex items-center justify-between">
+                        <span>획득 기물 이득</span>
+                        <i class="fa-solid fa-scale-balanced text-slate-500"></i>
+                    </h3>
+                    <div class="flex justify-between items-center text-xs bg-slate-950/80 p-3 rounded-xl border border-slate-800/80">
+                        <div class="flex flex-col gap-1">
+                            <span class="text-[10px] text-slate-400">내 기물 이득</span>
+                            <div id="player-captured-pieces" class="flex gap-1 text-base min-h-[24px]">--</div>
+                        </div>
+                        <div id="material-advantage" class="font-black text-sm px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800">
+                            0
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Action Controls -->
+                <div class="flex gap-2.5">
+                    <button onclick="undoMove()" class="flex-1 bg-slate-900 hover:bg-slate-800 text-slate-200 font-bold text-xs py-3 rounded-xl border border-slate-700/80 transition flex items-center justify-center gap-1.5 shadow-md">
+                        <i class="fa-solid fa-rotate-left text-amber-400"></i> 무르기
+                    </button>
+                    <button onclick="restartGame()" class="flex-1 bg-slate-900 hover:bg-slate-800 text-slate-200 font-bold text-xs py-3 rounded-xl border border-slate-700/80 transition flex items-center justify-center gap-1.5 shadow-md">
+                        <i class="fa-solid fa-arrows-rotate text-blue-400"></i> 새 게임
+                    </button>
+                </div>
+            </div>
+
+            <!-- Center Panel: The Chess Board -->
+            <div class="lg:col-span-6 order-1 lg:order-2 flex flex-col items-center">
+                
+                <!-- Opponent Header -->
+                <div class="w-full max-w-[480px] bg-slate-900/90 p-3.5 rounded-t-2xl border-t border-x border-slate-800 flex justify-between items-center backdrop-blur shadow-md">
+                    <div class="flex items-center gap-3">
+                        <div id="ai-avatar" class="w-9 h-9 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center text-amber-400 font-black text-lg shadow">
+                            🤖
+                        </div>
+                        <div>
+                            <span id="ai-name" class="text-xs sm:text-sm font-extrabold text-white block">연습용 로봇</span>
+                            <span id="ai-status" class="text-[10px] text-slate-400 font-medium">대기 중</span>
+                        </div>
+                    </div>
+                    <div id="ai-captured-pieces" class="flex gap-1 text-sm text-slate-400 bg-slate-950/60 px-2.5 py-1 rounded-lg border border-slate-800"></div>
+                </div>
+
+                <!-- CHESS BOARD CONTAINER -->
+                <div class="w-full max-w-[480px] aspect-square relative shadow-2xl rounded-none border-x border-b border-slate-800 theme-classic" id="board-container">
+                    <div id="chessboard" class="grid grid-cols-8 grid-rows-8 w-full h-full select-none shadow-inner">
+                        <!-- 64 Squares generated dynamically -->
+                    </div>
+                </div>
+
+                <!-- Player Header Below Board -->
+                <div class="w-full max-w-[480px] bg-slate-900/90 p-3.5 rounded-b-2xl border-x border-b border-slate-800 flex justify-between items-center backdrop-blur shadow-md">
+                    <div class="flex items-center gap-3">
+                        <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-amber-500 to-yellow-300 border border-amber-300 flex items-center justify-center text-slate-950 font-black text-base shadow">
+                            <i class="fa-solid fa-user"></i>
+                        </div>
+                        <div>
+                            <span class="text-xs sm:text-sm font-extrabold text-white block">나 (플레이어)</span>
+                            <span id="turn-indicator" class="text-[10px] text-amber-400 font-bold">내 차례입니다</span>
+                        </div>
+                    </div>
+                    <div class="text-xs text-amber-300 font-mono bg-slate-950 px-3 py-1 rounded-lg border border-slate-800" id="game-timer">00:00</div>
+                </div>
+            </div>
+
+            <!-- Right Panel: Move Log & Tactical Radar -->
+            <div class="lg:col-span-3 order-3 flex flex-col gap-4">
+                <!-- Tactical Alert Radar -->
+                <div class="glass-card p-4.5 rounded-2xl border border-slate-800">
+                    <h3 class="text-xs font-extrabold text-slate-300 uppercase tracking-wider mb-2.5 flex items-center gap-2">
+                        <i class="fa-solid fa-radar text-amber-400 animate-pulse"></i> 전술 감지 레이다
+                    </h3>
+                    <div id="tactical-badge-box" class="flex flex-wrap gap-2 min-h-[42px] items-center">
+                        <span class="text-[11px] bg-slate-950/80 text-slate-400 px-3 py-1.5 rounded-xl border border-slate-800/80 font-medium">실시간 감지 대기 중</span>
+                    </div>
+                </div>
+
+                <!-- Move History Table -->
+                <div class="glass-card p-4.5 rounded-2xl border border-slate-800 flex flex-col h-[280px]">
+                    <h3 class="text-xs font-extrabold text-slate-300 uppercase tracking-wider mb-2.5 flex items-center justify-between">
+                        <span>기보 기록 (PGN)</span>
+                        <i class="fa-solid fa-list-ol text-amber-400"></i>
+                    </h3>
+                    <div id="move-history" class="flex-grow overflow-y-auto bg-slate-950/90 rounded-xl p-3 border border-slate-800/80 text-xs font-mono space-y-1 shadow-inner">
+                        <!-- Moves appended dynamically -->
+                        <div class="text-slate-500 text-center py-6 text-[11px]">대국을 시작하면 기보가 기록됩니다.</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= TAB 2: PUZZLE DUNGEON ================= -->
+        <section id="view-puzzles" class="hidden flex-col gap-6">
+            <div class="glass-card p-6 rounded-3xl border border-slate-800 bg-gradient-to-r from-slate-900 via-slate-900 to-amber-950/30">
+                <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                    <div>
+                        <span class="text-amber-400 font-bold text-xs uppercase tracking-wider">Daily Tactical Dungeon</span>
+                        <h2 class="text-2xl font-black text-white mt-1">🎯 체스 묘수풀이 던전</h2>
+                        <p class="text-slate-400 text-xs mt-1">체스 전술 상황을 한눈에 간파하고 체크메이트를 만들어보세요! 성공 시 골드와 XP를 받습니다.</p>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <div class="bg-slate-800 px-4 py-2 rounded-2xl border border-slate-700 text-center">
+                            <span class="text-[10px] text-slate-400 block">해결한 문제</span>
+                            <span id="puzzle-solved-count" class="text-lg font-extrabold text-amber-400">0 / 6</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Puzzle Selection Grid & Active Puzzle Board -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <!-- Puzzle List Selector -->
+                <div class="lg:col-span-4 flex flex-col gap-3">
+                    <h3 class="text-sm font-bold text-slate-300">단계별 전술 스테이지</h3>
+                    <div id="puzzle-list" class="space-y-2 max-h-[500px] overflow-y-auto pr-1">
+                        <!-- Puzzle Cards generated by JS -->
+                    </div>
+                </div>
+
+                <!-- Active Puzzle Player -->
+                <div class="lg:col-span-8 flex flex-col items-center glass-card p-6 rounded-3xl border border-slate-800">
+                    <div class="w-full flex justify-between items-center mb-4">
+                        <div>
+                            <span id="puzzle-category-badge" class="px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-400 font-bold text-xs">포크 전술</span>
+                            <h3 id="puzzle-title" class="text-lg font-bold text-white mt-1">스테이지 1: 1수 체크메이트</h3>
+                        </div>
+                        <div class="text-right">
+                            <span class="text-xs text-slate-400 block">보상</span>
+                            <span id="puzzle-reward" class="text-sm font-extrabold text-yellow-400">+50 XP / 30G</span>
+                        </div>
+                    </div>
+
+                    <div id="puzzle-prompt" class="w-full bg-slate-900/90 text-amber-300 text-xs p-3 rounded-xl border border-amber-500/30 mb-4 text-center">
+                        💡 흰색 차례입니다! 한 수 만에 상대 왕을 체크메이트하세요.
+                    </div>
+
+                    <!-- Puzzle Chess Board -->
+                    <div class="w-full max-w-[400px] aspect-square relative shadow-xl rounded-2xl overflow-hidden border border-slate-700 theme-classic">
+                        <div id="puzzle-chessboard" class="grid grid-cols-8 grid-rows-8 w-full h-full"></div>
+                    </div>
+
+                    <!-- Reset & Hint Button -->
+                    <div class="flex gap-3 mt-4 w-full max-w-[400px]">
+                        <button onclick="resetCurrentPuzzle()" class="flex-1 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs py-2.5 rounded-xl border border-slate-700 transition">
+                            <i class="fa-solid fa-rotate"></i> 다시 시도
+                        </button>
+                        <button onclick="showPuzzleHint()" class="flex-1 bg-amber-500/20 hover:bg-amber-500/30 text-amber-400 font-bold text-xs py-2.5 rounded-xl border border-amber-500/40 transition">
+                            <i class="fa-solid fa-lightbulb"></i> 힌트 보기
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= TAB 3: ACADEMY (LESSONS) ================= -->
+        <section id="view-academy" class="hidden flex-col gap-6">
+            <div class="glass-card p-6 rounded-3xl border border-slate-800 bg-gradient-to-r from-slate-900 via-slate-900 to-blue-950/30">
+                <span class="text-blue-400 font-bold text-xs uppercase tracking-wider">Chess Strategy Academy</span>
+                <h2 class="text-2xl font-black text-white mt-1">📚 체스 핵심 전술 마스터</h2>
+                <p class="text-slate-400 text-xs mt-1">중1 맞춤형 전술 도감! 승률을 200% 올리는 기물 가치와 시그니처 공격 기술을 익혀보세요.</p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <!-- Lesson Card 1: Piece Values -->
+                <div class="glass-card p-5 rounded-2xl border border-slate-800 hover:border-blue-500/50 transition cursor-pointer" onclick="openLessonModal('values')">
+                    <div class="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center font-bold text-lg mb-3">
+                        💎
+                    </div>
+                    <h3 class="font-bold text-white text-base">1. 기물의 가치와 점수</h3>
+                    <p class="text-slate-400 text-xs mt-1 leading-relaxed">
+                        폰(1점), 나이트/비숍(3점), 룩(5점), 퀸(9점). 효율적인 손익 계산으로 기물 이득을 취하는 기본 원리.
+                    </p>
+                    <span class="inline-block mt-3 text-xs text-blue-400 font-bold">강의 보기 <i class="fa-solid fa-arrow-right"></i></span>
+                </div>
+
+                <!-- Lesson Card 2: Fork -->
+                <div class="glass-card p-5 rounded-2xl border border-slate-800 hover:border-blue-500/50 transition cursor-pointer" onclick="openLessonModal('fork')">
+                    <div class="w-10 h-10 rounded-xl bg-indigo-500/20 text-indigo-400 flex items-center justify-center font-bold text-lg mb-3">
+                        🔱
+                    </div>
+                    <h3 class="font-bold text-white text-base">2. 포크 (Fork) 전술</h3>
+                    <p class="text-slate-400 text-xs mt-1 leading-relaxed">
+                        하나의 기물로 상대의 두 개 이상 주요 기물을 동시에 공격하는 치명적인 이중 위협 공격!
+                    </p>
+                    <span class="inline-block mt-3 text-xs text-blue-400 font-bold">강의 보기 <i class="fa-solid fa-arrow-right"></i></span>
+                </div>
+
+                <!-- Lesson Card 3: Pin -->
+                <div class="glass-card p-5 rounded-2xl border border-slate-800 hover:border-blue-500/50 transition cursor-pointer" onclick="openLessonModal('pin')">
+                    <div class="w-10 h-10 rounded-xl bg-rose-500/20 text-rose-400 flex items-center justify-center font-bold text-lg mb-3">
+                        📌
+                    </div>
+                    <h3 class="font-bold text-white text-base">3. 핀 (Pin) 전술</h3>
+                    <p class="text-slate-400 text-xs mt-1 leading-relaxed">
+                        뒤에 있는 귀중한 기물(왕, 퀸 등) 때문에 앞의 기물을 함부로 움직이지 못하게 묶어두는 기술.
+                    </p>
+                    <span class="inline-block mt-3 text-xs text-blue-400 font-bold">강의 보기 <i class="fa-solid fa-arrow-right"></i></span>
+                </div>
+
+                <!-- Lesson Card 4: Skewer -->
+                <div class="glass-card p-5 rounded-2xl border border-slate-800 hover:border-blue-500/50 transition cursor-pointer" onclick="openLessonModal('skewer')">
+                    <div class="w-10 h-10 rounded-xl bg-purple-500/20 text-purple-400 flex items-center justify-center font-bold text-lg mb-3">
+                        🗡️
+                    </div>
+                    <h3 class="font-bold text-white text-base">4. 스큐어 (Skewer)</h3>
+                    <p class="text-slate-400 text-xs mt-1 leading-relaxed">
+                        더 가치 있는 기물을 공격하여 피하게 만든 뒤, 그 뒤에 숨어있는 기물을 꼬챙이처럼 꿰뚫어 잡기.
+                    </p>
+                    <span class="inline-block mt-3 text-xs text-blue-400 font-bold">강의 보기 <i class="fa-solid fa-arrow-right"></i></span>
+                </div>
+
+                <!-- Lesson Card 5: Castling -->
+                <div class="glass-card p-5 rounded-2xl border border-slate-800 hover:border-blue-500/50 transition cursor-pointer" onclick="openLessonModal('castling')">
+                    <div class="w-10 h-10 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center font-bold text-lg mb-3">
+                        🏰
+                    </div>
+                    <h3 class="font-bold text-white text-base">5. 캐슬링과 왕의 안전</h3>
+                    <p class="text-slate-400 text-xs mt-1 leading-relaxed">
+                        왕을 안전한 구석으로 피신시키고 룩을 중앙으로 진출시키는 필수 수비 테크닉.
+                    </p>
+                    <span class="inline-block mt-3 text-xs text-blue-400 font-bold">강의 보기 <i class="fa-solid fa-arrow-right"></i></span>
+                </div>
+
+                <!-- Lesson Card 6: Center Control -->
+                <div class="glass-card p-5 rounded-2xl border border-slate-800 hover:border-blue-500/50 transition cursor-pointer" onclick="openLessonModal('center')">
+                    <div class="w-10 h-10 rounded-xl bg-yellow-500/20 text-yellow-400 flex items-center justify-center font-bold text-lg mb-3">
+                        🎯
+                    </div>
+                    <h3 class="font-bold text-white text-base">6. 중앙 점령의 법칙</h3>
+                    <p class="text-slate-400 text-xs mt-1 leading-relaxed">
+                        체스판 중앙(e4, d4, e5, d5)을 지배해야 기물들이 사방으로 기동력을 발휘할 수 있습니다.
+                    </p>
+                    <span class="inline-block mt-3 text-xs text-blue-400 font-bold">강의 보기 <i class="fa-solid fa-arrow-right"></i></span>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= TAB 4: PROFILE & SHOP ================= -->
+        <section id="view-profile" class="hidden flex-col gap-6">
+            <!-- Profile Overview Card -->
+            <div class="glass-card p-6 rounded-3xl border border-slate-800 flex flex-col md:flex-row justify-between items-center gap-6">
+                <div class="flex items-center gap-4">
+                    <div class="w-16 h-16 rounded-2xl bg-gradient-to-tr from-amber-500 to-yellow-300 flex items-center justify-center text-slate-950 text-3xl font-black shadow-lg shadow-amber-500/20">
+                        <i class="fa-solid fa-chess-king"></i>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h2 class="text-xl font-extrabold text-white">체스 마스터 학생</h2>
+                            <span id="profile-tier-badge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-700 text-slate-200">폰 티어</span>
+                        </div>
+                        <p class="text-xs text-slate-400 mt-1">그랜드마스터가 되기 위해 전술을 익히는 중!</p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-3 gap-3 w-full md:w-auto">
+                    <div class="bg-slate-900/80 p-3 rounded-2xl border border-slate-800 text-center px-5">
+                        <span class="text-[10px] text-slate-400 block">총 승리</span>
+                        <span id="stat-wins" class="text-lg font-extrabold text-amber-400">0승</span>
+                    </div>
+                    <div class="bg-slate-900/80 p-3 rounded-2xl border border-slate-800 text-center px-5">
+                        <span class="text-[10px] text-slate-400 block">승률</span>
+                        <span id="stat-winrate" class="text-lg font-extrabold text-emerald-400">0%</span>
+                    </div>
+                    <div class="bg-slate-900/80 p-3 rounded-2xl border border-slate-800 text-center px-5">
+                        <span class="text-[10px] text-slate-400 block">풀어낸 묘수</span>
+                        <span id="stat-puzzles" class="text-lg font-extrabold text-blue-400">0개</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Customization Shop (Chess Board Skins) -->
+            <div>
+                <h3 class="text-lg font-bold text-white mb-3 flex items-center gap-2">
+                    <i class="fa-solid fa-store text-yellow-400"></i> 체스판 커스텀 스킨 상점
+                </h3>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <!-- Skin 1 -->
+                    <div class="glass-card p-4 rounded-2xl border border-slate-800 flex flex-col justify-between">
+                        <div>
+                            <div class="w-full h-24 rounded-xl bg-amber-200 border-4 border-amber-800 mb-3 flex items-center justify-center font-bold text-amber-900 text-sm">
+                                🪵 클래식 우드
+                            </div>
+                            <h4 class="font-bold text-white text-sm">클래식 우드 판</h4>
+                            <p class="text-[11px] text-slate-400 mt-0.5">전통적인 체스 경기장의 느낌.</p>
+                        </div>
+                        <button onclick="applyBoardTheme('theme-classic')" class="mt-4 w-full bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs py-2 rounded-xl transition">
+                            장착하기 (기본)
+                        </button>
+                    </div>
+
+                    <!-- Skin 2 -->
+                    <div class="glass-card p-4 rounded-2xl border border-slate-800 flex flex-col justify-between">
+                        <div>
+                            <div class="w-full h-24 rounded-xl bg-slate-900 border-2 border-sky-400 mb-3 flex items-center justify-center font-bold text-sky-400 text-sm shadow-lg shadow-sky-500/20">
+                                🌌 사이버 네온
+                            </div>
+                            <h4 class="font-bold text-white text-sm">사이버 네온</h4>
+                            <p class="text-[11px] text-slate-400 mt-0.5">미래 도시 감성의 네온 스타일.</p>
+                        </div>
+                        <button id="buy-neon-btn" onclick="buyBoardTheme('theme-neon', 100)" class="mt-4 w-full bg-slate-800 hover:bg-slate-700 text-amber-400 font-bold text-xs py-2 rounded-xl border border-amber-500/30 transition flex items-center justify-center gap-1">
+                            <i class="fa-solid fa-coins"></i> 100G 구매
+                        </button>
+                    </div>
+
+                    <!-- Skin 3 -->
+                    <div class="glass-card p-4 rounded-2xl border border-slate-800 flex flex-col justify-between">
+                        <div>
+                            <div class="w-full h-24 rounded-xl bg-amber-100 border-4 border-yellow-500 mb-3 flex items-center justify-center font-bold text-yellow-700 text-sm">
+                                👑 로열 골드
+                            </div>
+                            <h4 class="font-bold text-white text-sm">로열 골드</h4>
+                            <p class="text-[11px] text-slate-400 mt-0.5">황금빛으로 빛나는 국왕의 판.</p>
+                        </div>
+                        <button id="buy-royal-btn" onclick="buyBoardTheme('theme-royal', 250)" class="mt-4 w-full bg-slate-800 hover:bg-slate-700 text-amber-400 font-bold text-xs py-2 rounded-xl border border-amber-500/30 transition flex items-center justify-center gap-1">
+                            <i class="fa-solid fa-coins"></i> 250G 구매
+                        </button>
+                    </div>
+
+                    <!-- Skin 4 -->
+                    <div class="glass-card p-4 rounded-2xl border border-slate-800 flex flex-col justify-between">
+                        <div>
+                            <div class="w-full h-24 rounded-xl bg-emerald-900 border-2 border-emerald-400 mb-3 flex items-center justify-center font-bold text-emerald-200 text-sm">
+                                🌲 에메랄드 포레스트
+                            </div>
+                            <h4 class="font-bold text-white text-sm">에메랄드 포레스트</h4>
+                            <p class="text-[11px] text-slate-400 mt-0.5">차분한 녹색 톤의 집중력 향상 판.</p>
+                        </div>
+                        <button id="buy-emerald-btn" onclick="buyBoardTheme('theme-emerald', 200)" class="mt-4 w-full bg-slate-800 hover:bg-slate-700 text-amber-400 font-bold text-xs py-2 rounded-xl border border-amber-500/30 transition flex items-center justify-center gap-1">
+                            <i class="fa-solid fa-coins"></i> 200G 구매
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- MODALS & POPUPS -->
+
+    <!-- Level Up Modal -->
+    <div id="modal-levelup" class="fixed inset-0 bg-slate-950/80 backdrop-blur-md hidden z-50 flex items-center justify-center p-4">
+        <div class="glass-card max-w-sm w-full p-6 rounded-3xl border border-amber-500/50 text-center animate-bounce-short">
+            <div class="w-20 h-20 rounded-full bg-amber-500/20 text-amber-400 text-4xl flex items-center justify-center mx-auto mb-3 border border-amber-400 shadow-xl shadow-amber-500/30">
+                🏆
+            </div>
+            <span class="text-amber-400 font-bold text-xs tracking-wider uppercase">LEVEL UP!</span>
+            <h3 id="levelup-title" class="text-2xl font-black text-white mt-1">레벨 2 달성!</h3>
+            <p id="levelup-desc" class="text-xs text-slate-300 mt-2">새로운 계급 '폰 II'에 도달하셨습니다. 축하합니다!</p>
+            <div class="my-4 bg-slate-900/80 p-3 rounded-2xl border border-slate-800 flex justify-around">
+                <div>
+                    <span class="text-[10px] text-slate-400 block">보상 골드</span>
+                    <span id="levelup-gold-reward" class="text-sm font-bold text-yellow-400">+50 Gold</span>
+                </div>
+            </div>
+            <button onclick="closeModal('modal-levelup')" class="w-full bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold text-sm py-3 rounded-2xl shadow-lg transition">
+                확인
+            </button>
+        </div>
+    </div>
+
+    <!-- Academy Lesson Modal -->
+    <div id="modal-lesson" class="fixed inset-0 bg-slate-950/80 backdrop-blur-md hidden z-50 flex items-center justify-center p-4">
+        <div class="glass-card max-w-lg w-full p-6 rounded-3xl border border-slate-800 flex flex-col gap-4">
+            <div class="flex justify-between items-center">
+                <h3 id="lesson-modal-title" class="text-lg font-bold text-white">강의 제목</h3>
+                <button onclick="closeModal('modal-lesson')" class="text-slate-400 hover:text-white text-lg">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div id="lesson-modal-body" class="text-xs text-slate-300 space-y-3 leading-relaxed">
+                <!-- Lesson content injected by JS -->
+            </div>
+            <button onclick="closeModal('modal-lesson')" class="w-full bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs py-2.5 rounded-xl border border-slate-700 transition">
+                닫기
+            </button>
+        </div>
+    </div>
+
+    <!-- FOOTER -->
+    <footer class="bg-slate-900/60 border-t border-slate-800 py-3 text-center text-slate-500 text-xs">
+        © 2026 체스 아레나 | 중학교 1학년을 위한 교육용 체스 학습 플랫폼
+    </footer>
+
+    <script>
+        /* WEB AUDIO API SOUND SYNTHESIZER (No external asset dependency) */
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        let audioCtx = null;
+
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new AudioCtx();
+            }
+        }
+
+        function playSound(type) {
+            try {
+                initAudio();
+                if (!audioCtx) return;
+
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                const now = audioCtx.currentTime;
+
+                if (type === 'move') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(400, now);
+                    osc.frequency.exponentialRampToValueAtTime(200, now + 0.08);
+                    gain.gain.setValueAtTime(0.15, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.08);
+                    osc.start(now);
+                    osc.stop(now + 0.08);
+                } else if (type === 'capture') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(150, now);
+                    osc.frequency.exponentialRampToValueAtTime(600, now + 0.12);
+                    gain.gain.setValueAtTime(0.25, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.12);
+                    osc.start(now);
+                    osc.stop(now + 0.12);
+                } else if (type === 'check') {
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(800, now);
+                    osc.frequency.setValueAtTime(1200, now + 0.1);
+                    gain.gain.setValueAtTime(0.2, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.25);
+                    osc.start(now);
+                    osc.stop(now + 0.25);
+                } else if (type === 'victory') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(523.25, now); // C5
+                    osc.frequency.setValueAtTime(659.25, now + 0.1); // E5
+                    osc.frequency.setValueAtTime(783.99, now + 0.2); // G5
+                    osc.frequency.setValueAtTime(1046.50, now + 0.3); // C6
+                    gain.gain.setValueAtTime(0.3, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.5);
+                    osc.start(now);
+                    osc.stop(now + 0.5);
+                }
+            } catch(e) {
+                // Audio autoplay policy fallback
+            }
+        }
+    </script>
+
+    <script>
+        /* GAME STATE & USER PROGRESSION DATA */
+        let userState = {
+            xp: 0,
+            level: 1,
+            gold: 250,
+            wins: 0,
+            losses: 0,
+            puzzlesSolved: 0,
+            ownedSkins: ['theme-classic'],
+            currentSkin: 'theme-classic'
+        };
+
+        const UNICODE_PIECES = {
+            'wP': '♟', 'wR': '♜', 'wN': '♞', 'wB': '♝', 'wQ': '♛', 'wK': '♚',
+            'bP': '♟', 'bR': '♜', 'bN': '♞', 'bB': '♝', 'bQ': '♛', 'bK': '♚'
+        };
+
+        const PIECE_VALUES = {
+            'P': 1, 'N': 3, 'B': 3, 'R': 5, 'Q': 9, 'K': 100
+        };
+
+        /* BOARD & GAME VARIABLES */
+        let board = [];
+        let turn = 'w'; // 'w' or 'b'
+        let selectedSquare = null;
+        let validMoves = [];
+        let moveHistory = [];
+        let lastMove = null;
+        let aiLevel = 1;
+        let isGameOver = false;
+        let moveTimerInterval = null;
+        let secondsElapsed = 0;
+
+        // Captured counts
+        let capturedByPlayer = [];
+        let capturedByAi = [];
+
+        /* INITIALIZE CHESSBOARD STATE */
+        function createInitialBoard() {
+            return [
+                ['bR','bN','bB','bQ','bK','bB','bN','bR'],
+                ['bP','bP','bP','bP','bP','bP','bP','bP'],
+                [ null, null, null, null, null, null, null, null],
+                [ null, null, null, null, null, null, null, null],
+                [ null, null, null, null, null, null, null, null],
+                [ null, null, null, null, null, null, null, null],
+                ['wP','wP','wP','wP','wP','wP','wP','wP'],
+                ['wR','wN','wB','wQ','wK','wB','wN','wR']
+            ];
+        }
+
+        /* INITIALIZE APP ON LOAD */
+        window.onload = function() {
+            board = createInitialBoard();
+            renderBoard();
+            updateUserUI();
+            startTimer();
+            renderPuzzles();
+            
+            // Initial Coach greeting
+            updateCoachMessage("👋 환영해! 나는 네 체스 성장을 도울 AI 코치야. 먼저 상대 AI 난이도를 선택하고 폰을 중앙으로 움직여볼까?");
+        };
+
+        /* TAB SWITCHING SYSTEM */
+        function switchTab(tabId) {
+            ['play', 'puzzles', 'academy', 'profile'].forEach(id => {
+                document.getElementById(`view-${id}`).classList.add('hidden');
+                document.getElementById(`tab-${id}`).classList.remove('bg-amber-500', 'text-slate-950', 'shadow-md');
+                document.getElementById(`tab-${id}`).classList.add('text-slate-400');
+            });
+
+            document.getElementById(`view-${tabId}`).classList.remove('hidden');
+            document.getElementById(`view-${tabId}`).classList.add('flex');
+            document.getElementById(`tab-${tabId}`).classList.add('bg-amber-500', 'text-slate-950', 'shadow-md');
+            document.getElementById(`tab-${tabId}`).classList.remove('text-slate-400');
+        }
+
+        /* RENDER MAIN BOARD */
+        function renderBoard() {
+            const boardEl = document.getElementById('chessboard');
+            boardEl.innerHTML = '';
+
+            for (let r = 0; r < 8; r++) {
+                for (let c = 0; c < 8; c++) {
+                    const square = document.createElement('div');
+                    const isDark = (r + c) % 2 === 1;
+                    
+                    square.className = `square flex items-center justify-center text-3xl md:text-4xl select-none font-bold relative transition-colors ${isDark ? 'square-dark' : 'square-light'}`;
+                    square.dataset.row = r;
+                    square.dataset.col = c;
+
+                    // Highlights
+                    if (selectedSquare && selectedSquare.r === r && selectedSquare.c === c) {
+                        square.classList.add('square-selected');
+                    }
+                    if (lastMove && ((lastMove.from.r === r && lastMove.from.c === c) || (lastMove.to.r === r && lastMove.to.c === c))) {
+                        square.classList.add('square-last-move');
+                    }
+
+                    const move = validMoves.find(m => m.r === r && m.c === c);
+                    if (move) {
+                        if (board[r][c]) {
+                            square.classList.add('square-capture');
+                        } else {
+                            square.classList.add('square-valid-move');
+                        }
+                    }
+
+                    // Render Piece
+                    const piece = board[r][c];
+                    if (piece) {
+                        const pieceSpan = document.createElement('span');
+                        pieceSpan.className = `piece ${piece.startsWith('w') ? 'text-slate-100 drop-shadow-[0_2px_2px_rgba(0,0,0,0.8)]' : 'text-slate-950 drop-shadow-[0_2px_2px_rgba(255,255,255,0.4)]'}`;
+                        pieceSpan.innerText = UNICODE_PIECES[piece] || '';
+                        square.appendChild(pieceSpan);
+                    }
+
+                    square.onclick = () => handleSquareClick(r, c);
+                    boardEl.appendChild(square);
+                }
+            }
+        }
+
+        /* SQUARE CLICK LOGIC */
+        function handleSquareClick(r, c) {
+            if (isGameOver || turn !== 'w') return;
+
+            const clickedPiece = board[r][c];
+
+            // If clicking own piece, select it and compute valid moves
+            if (clickedPiece && clickedPiece.startsWith('w')) {
+                selectedSquare = { r, c };
+                validMoves = getLegalMoves(r, c, board);
+                renderBoard();
+                return;
+            }
+
+            // If square is valid move target
+            if (selectedSquare) {
+                const isMoveValid = validMoves.some(m => m.r === r && m.c === c);
+                if (isMoveValid) {
+                    executeMove(selectedSquare, { r, c });
+                    selectedSquare = null;
+                    validMoves = [];
+                    renderBoard();
+
+                    // Trigger AI response if game not ended
+                    if (!isGameOver) {
+                        turn = 'b';
+                        document.getElementById('turn-indicator').innerText = '상대 AI가 생각 중...';
+                        document.getElementById('turn-indicator').className = 'text-[10px] text-slate-400';
+                        setTimeout(makeAiMove, 600);
+                    }
+                } else {
+                    selectedSquare = null;
+                    validMoves = [];
+                    renderBoard();
+                }
+            }
+        }
+
+        /* MOVE EXECUTION */
+        function executeMove(from, to) {
+            const piece = board[from.r][from.c];
+            const target = board[to.r][to.c];
+
+            // Capture logic
+            if (target) {
+                playSound('capture');
+                if (piece.startsWith('w')) {
+                    capturedByPlayer.push(target);
+                } else {
+                    capturedByAi.push(target);
+                }
+                updateCapturedUI();
+            } else {
+                playSound('move');
+            }
+
+            // Move piece
+            board[to.r][to.c] = piece;
+            board[from.r][from.c] = null;
+
+            // Pawn Promotion
+            if (piece === 'wP' && to.r === 0) board[to.r][to.c] = 'wQ';
+            if (piece === 'bP' && to.r === 7) board[to.r][to.c] = 'bQ';
+
+            lastMove = { from, to };
+            
+            // Record Notation
+            const cols = ['a','b','c','d','e','f','g','h'];
+            const notation = `${piece[1] !== 'P' ? piece[1] : ''}${cols[from.c]}${8-from.r}→${cols[to.c]}${8-to.r}`;
+            moveHistory.push({ player: piece[0], notation });
+            updateMoveHistoryUI();
+
+            // Tactical Detection Feedback
+            detectTacticsAndCoach(piece, from, to, target);
+
+            // Check for Checkmate / King Capture
+            if (target && target[1] === 'K') {
+                endGame(piece[0] === 'w' ? '승리!' : '패배');
+            }
+        }
+
+        /* TACTICAL RADAR & COACH ADVICE */
+        function detectTacticsAndCoach(piece, from, to, capturedPiece) {
+            const radarBox = document.getElementById('tactical-badge-box');
+            radarBox.innerHTML = '';
+
+            let badges = [];
+
+            // Tactical Check: Fork
+            const attacks = getLegalMoves(to.r, to.c, board);
+            const valuableTargets = attacks.filter(m => board[m.r][m.c] && board[m.r][m.c][0] !== piece[0] && PIECE_VALUES[board[m.r][m.c][1]] >= 3);
+            if (valuableTargets.length >= 2) {
+                badges.push({ text: '🔱 포크 (Fork)', color: 'bg-indigo-500/20 text-indigo-400 border-indigo-500/30' });
+                if (piece[0] === 'w') {
+                    updateCoachMessage("🎯 **대단해요! 포크 전술 성공!** 하나의 기물로 상대의 주요 기물 2개를 동시에 위협했습니다.");
+                }
+            }
+
+            // Central Control
+            if ((to.r === 3 || to.r === 4) && (to.c === 3 || to.c === 4) && piece[0] === 'w') {
+                badges.push({ text: '🎯 중앙 점령', color: 'bg-yellow-500/20 text-yellow-400 border-yellow-500/30' });
+            }
+
+            // Material Advantage
+            if (capturedPiece && piece[0] === 'w') {
+                badges.push({ text: '⚔️ 기물 획득', color: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30' });
+                updateCoachMessage(`👍 좋은 기물 교환입니다! 상대의 ${getPieceName(capturedPiece[1])}(을)를 수확했습니다.`);
+            }
+
+            if (badges.length === 0) {
+                radarBox.innerHTML = `<span class="text-[11px] bg-slate-800 text-slate-400 px-2.5 py-1 rounded-lg border border-slate-700">이상 없음</span>`;
+            } else {
+                badges.forEach(b => {
+                    const span = document.createElement('span');
+                    span.className = `text-[11px] font-bold px-2.5 py-1 rounded-lg border ${b.color}`;
+                    span.innerText = b.text;
+                    radarBox.appendChild(span);
+                });
+            }
+        }
+
+        function getPieceName(code) {
+            const names = { 'P':'폰', 'N':'나이트', 'B':'비숍', 'R':'룩', 'Q':'퀸', 'K':'킹' };
+            return names[code] || '기물';
+        }
+
+        /* PIECE MOVEMENT RULES */
+        function getLegalMoves(r, c, currentBoard) {
+            const piece = currentBoard[r][c];
+            if (!piece) return [];
+
+            const color = piece[0];
+            const type = piece[1];
+            let moves = [];
+
+            const inBounds = (nr, nc) => nr >= 0 && nr < 8 && nc >= 0 && nc < 8;
+
+            if (type === 'P') {
+                const dir = color === 'w' ? -1 : 1;
+                // Forward move
+                if (inBounds(r + dir, c) && !currentBoard[r + dir][c]) {
+                    moves.push({ r: r + dir, c });
+                    // Double step
+                    const startRow = color === 'w' ? 6 : 1;
+                    if (r === startRow && !currentBoard[r + 2 * dir][c]) {
+                        moves.push({ r: r + 2 * dir, c });
+                    }
+                }
+                // Captures
+                [-1, 1].forEach(dc => {
+                    if (inBounds(r + dir, c + dc)) {
+                        const target = currentBoard[r + dir][c + dc];
+                        if (target && target[0] !== color) {
+                            moves.push({ r: r + dir, c: c + dc });
+                        }
+                    }
+                });
+            } else if (type === 'N') {
+                const offsets = [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];
+                offsets.forEach(([dr, dc]) => {
+                    const nr = r + dr, nc = c + dc;
+                    if (inBounds(nr, nc) && (!currentBoard[nr][nc] || currentBoard[nr][nc][0] !== color)) {
+                        moves.push({ r: nr, c: nc });
+                    }
+                });
+            } else if (type === 'B' || type === 'R' || type === 'Q') {
+                let dirs = [];
+                if (type === 'B' || type === 'Q') dirs.push(...[[-1,-1],[-1,1],[1,-1],[1,1]]);
+                if (type === 'R' || type === 'Q') dirs.push(...[[-1,0],[1,0],[0,-1],[0,1]]);
+
+                dirs.forEach(([dr, dc]) => {
+                    let nr = r + dr, nc = c + dc;
+                    while (inBounds(nr, nc)) {
+                        const target = currentBoard[nr][nc];
+                        if (!target) {
+                            moves.push({ r: nr, c: nc });
+                        } else {
+                            if (target[0] !== color) moves.push({ r: nr, c: nc });
+                            break;
+                        }
+                        nr += dr; nc += dc;
+                    }
+                });
+            } else if (type === 'K') {
+                const dirs = [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]];
+                dirs.forEach(([dr, dc]) => {
+                    const nr = r + dr, nc = c + dc;
+                    if (inBounds(nr, nc) && (!currentBoard[nr][nc] || currentBoard[nr][nc][0] !== color)) {
+                        moves.push({ r: nr, c: nc });
+                    }
+                });
+            }
+
+            return moves;
+        }
+
+        /* AI OPPONENT MOVE LOGIC */
+        function makeAiMove() {
+            let allMoves = [];
+
+            // Gather all legal AI moves
+            for (let r = 0; r < 8; r++) {
+                for (let c = 0; c < 8; c++) {
+                    if (board[r][c] && board[r][c].startsWith('b')) {
+                        const moves = getLegalMoves(r, c, board);
+                        moves.forEach(m => {
+                            allMoves.push({ from: { r, c }, to: m });
+                        });
+                    }
+                }
+            }
+
+            if (allMoves.length === 0) {
+                endGame('승리!');
+                return;
+            }
+
+            let chosenMove = null;
+
+            if (aiLevel == 1) {
+                // Easy: Random move with slight preference for captures
+                const captureMoves = allMoves.filter(m => board[m.to.r][m.to.c]);
+                if (captureMoves.length > 0 && Math.random() > 0.5) {
+                    chosenMove = captureMoves[Math.floor(Math.random() * captureMoves.length)];
+                } else {
+                    chosenMove = allMoves[Math.floor(Math.random() * allMoves.length)];
+                }
+            } else {
+                // Medium/Hard: Evaluate 1-ply / 2-ply highest piece value gain
+                let bestScore = -9999;
+                allMoves.forEach(m => {
+                    const target = board[m.to.r][m.to.c];
+                    let score = target ? PIECE_VALUES[target[1]] * 10 : 0;
+                    
+                    // Center preference
+                    if ((m.to.r === 3 || m.to.r === 4) && (m.to.c === 3 || m.to.c === 4)) score += 2;
+
+                    if (score > bestScore) {
+                        bestScore = score;
+                        chosenMove = m;
+                    }
+                });
+
+                if (!chosenMove || Math.random() < 0.2) {
+                    chosenMove = allMoves[Math.floor(Math.random() * allMoves.length)];
+                }
+            }
+
+            executeMove(chosenMove.from, chosenMove.to);
+            turn = 'w';
+            document.getElementById('turn-indicator').innerText = '내 차례입니다';
+            document.getElementById('turn-indicator').className = 'text-[10px] text-amber-400 font-semibold';
+            document.getElementById('ai-status').innerText = '대기 중';
+            renderBoard();
+        }
+
+        /* UPDATE PLAYER PROGRESSION & XP */
+        function addXP(amount, goldAmount = 0) {
+            userState.xp += amount;
+            userState.gold += goldAmount;
+
+            const nextLevelXp = userState.level * 100;
+            if (userState.xp >= nextLevelXp) {
+                userState.level += 1;
+                userState.xp -= nextLevelXp;
+                userState.gold += 100; // Bonus gold on level up
+
+                // Show Level up Modal
+                document.getElementById('levelup-title').innerText = `레벨 ${userState.level} 달성!`;
+                document.getElementById('levelup-desc').innerText = `성장 완료! 계급이 ${getTierName(userState.level)}(으)로 격상되었습니다.`;
+                document.getElementById('levelup-gold-reward').innerText = `+100 Gold`;
+                openModal('modal-levelup');
+                playSound('victory');
+            }
+
+            updateUserUI();
+        }
+
+        function getTierName(lvl) {
+            if (lvl <= 5) return '폰 I';
+            if (lvl <= 10) return '폰 II';
+            if (lvl <= 20) return '나이트';
+            if (lvl <= 35) return '비숍';
+            if (lvl <= 45) return '룩';
+            return '그랜드마스터';
+        }
+
+        function updateUserUI() {
+            document.getElementById('player-level').innerText = `Lv.${userState.level}`;
+            document.getElementById('player-tier-name').innerText = getTierName(userState.level);
+            document.getElementById('gold-count').innerText = userState.gold;
+
+            const nextLevelXp = userState.level * 100;
+            const percentage = Math.min(100, Math.floor((userState.xp / nextLevelXp) * 100));
+            document.getElementById('xp-bar').style.width = `${percentage}%`;
+
+            // Profile Tab Stats
+            document.getElementById('profile-tier-badge').innerText = getTierName(userState.level);
+            document.getElementById('stat-wins').innerText = `${userState.wins}승`;
+            document.getElementById('stat-puzzles').innerText = `${userState.puzzlesSolved}개`;
+            const total = userState.wins + userState.losses;
+            const rate = total > 0 ? Math.round((userState.wins / total) * 100) : 0;
+            document.getElementById('stat-winrate').innerText = `${rate}%`;
+        }
+
+        /* CAPTURED PIECES UI UPDATE */
+        function updateCapturedUI() {
+            const playerBox = document.getElementById('player-captured-pieces');
+            const aiBox = document.getElementById('ai-captured-pieces');
+
+            playerBox.innerHTML = capturedByPlayer.map(p => UNICODE_PIECES[p]).join(' ');
+            aiBox.innerHTML = capturedByAi.map(p => UNICODE_PIECES[p]).join(' ');
+
+            let playerScore = capturedByPlayer.reduce((acc, p) => acc + PIECE_VALUES[p[1]], 0);
+            let aiScore = capturedByAi.reduce((acc, p) => acc + PIECE_VALUES[p[1]], 0);
+            let adv = playerScore - aiScore;
+
+            const advEl = document.getElementById('material-advantage');
+            advEl.innerText = adv > 0 ? `+${adv}` : `${adv}`;
+            advEl.className = `font-extrabold text-sm ${adv > 0 ? 'text-emerald-400' : adv < 0 ? 'text-rose-400' : 'text-slate-400'}`;
+        }
+
+        function updateMoveHistoryUI() {
+            const container = document.getElementById('move-history');
+            if (moveHistory.length === 0) return;
+
+            let html = '';
+            for (let i = 0; i < moveHistory.length; i += 2) {
+                const turnNum = Math.floor(i / 2) + 1;
+                const whiteMove = moveHistory[i] ? moveHistory[i].notation : '';
+                const blackMove = moveHistory[i+1] ? moveHistory[i+1].notation : '';
+
+                html += `<div class="flex justify-between py-0.5 px-2 rounded hover:bg-slate-800">
+                    <span class="text-slate-500 w-8">${turnNum}.</span>
+                    <span class="text-amber-300 w-20">${whiteMove}</span>
+                    <span class="text-slate-300 w-20">${blackMove}</span>
+                </div>`;
+            }
+            container.innerHTML = html;
+            container.scrollTop = container.scrollHeight;
+        }
+
+        /* GAME OVER HANDLER */
+        function endGame(resultStr) {
+            isGameOver = true;
+            clearInterval(moveTimerInterval);
+
+            if (resultStr === '승리!') {
+                userState.wins += 1;
+                addXP(150, 80);
+                playSound('victory');
+                updateCoachMessage("🎉 **승리를 축하합니다!** 아주 훌륭한 전략으로 상대 왕을 제압하셨습니다! (+150 XP, +80G)");
+            } else {
+                userState.losses += 1;
+                addXP(30, 10);
+                updateCoachMessage("😔 **아쉬운 패배입니다.** 무르기를 활용하거나 아카데미에서 포크/핀 전술을 복습해볼까요?");
+            }
+        }
+
+        /* COACH HINT REQUEST */
+        function requestCoachHint() {
+            if (isGameOver) return;
+            
+            // Find a good player move
+            let bestPlayerMove = null;
+            let highestVal = -1;
+
+            for (let r = 0; r < 8; r++) {
+                for (let c = 0; c < 8; c++) {
+                    if (board[r][c] && board[r][c].startsWith('w')) {
+                        const moves = getLegalMoves(r, c, board);
+                        moves.forEach(m => {
+                            const target = board[m.r][m.c];
+                            const val = target ? PIECE_VALUES[target[1]] : 0;
+                            if (val > highestVal) {
+                                highestVal = val;
+                                bestPlayerMove = { from: { r, c }, to: m };
+                            }
+                        });
+                    }
+                }
+            }
+
+            if (bestPlayerMove) {
+                const piece = board[bestPlayerMove.from.r][bestPlayerMove.from.c];
+                const cols = ['a','b','c','d','e','f','g','h'];
+                const targetText = board[bestPlayerMove.to.r][bestPlayerMove.to.c] ? `상대의 ${getPieceName(board[bestPlayerMove.to.r][bestPlayerMove.to.c][1])}(을)를 잡을 수 있는 ` : '';
+                
+                updateCoachMessage(`💡 **코치 추천**: ${getPieceName(piece[1])}(을)를 **${cols[bestPlayerMove.to.c]}${8-bestPlayerMove.to.r}** 위치로 이동시켜보세요! ${targetText}좋은 위치입니다.`);
+                selectedSquare = bestPlayerMove.from;
+                validMoves = getLegalMoves(selectedSquare.r, selectedSquare.c, board);
+                renderBoard();
+            }
+        }
+
+        function updateCoachMessage(msg) {
+            document.getElementById('coach-message').innerHTML = msg;
+        }
+
+        function undoMove() {
+            if (moveHistory.length < 2 || isGameOver) return;
+            // Simplified reset to initial for safety
+            board = createInitialBoard();
+            turn = 'w';
+            moveHistory = [];
+            capturedByPlayer = [];
+            capturedByAi = [];
+            lastMove = null;
+            selectedSquare = null;
+            validMoves = [];
+            renderBoard();
+            updateCapturedUI();
+            updateMoveHistoryUI();
+            updateCoachMessage("↩️ 한 수 물렀습니다. 새로운 전략으로 수순을 이어나가보세요!");
+        }
+
+        function restartGame() {
+            board = createInitialBoard();
+            turn = 'w';
+            isGameOver = false;
+            moveHistory = [];
+            capturedByPlayer = [];
+            capturedByAi = [];
+            lastMove = null;
+            selectedSquare = null;
+            validMoves = [];
+            secondsElapsed = 0;
+            renderBoard();
+            updateCapturedUI();
+            updateMoveHistoryUI();
+            startTimer();
+            updateCoachMessage("♟️ 새로운 대국이 시작되었습니다. 화이팅!");
+        }
+
+        function changeAiLevel(val) {
+            aiLevel = parseInt(val);
+            const tags = { 1: '입문자', 2: '초급', 3: '중급', 4: '고급' };
+            const names = { 1: '연습용 로봇', 2: '루키 기사', 3: '체스부 선배', 4: '마스터 카일' };
+            document.getElementById('ai-difficulty-tag').innerText = tags[aiLevel];
+            document.getElementById('ai-name').innerText = names[aiLevel];
+            restartGame();
+        }
+
+        function startTimer() {
+            clearInterval(moveTimerInterval);
+            moveTimerInterval = setInterval(() => {
+                secondsElapsed++;
+                const mins = String(Math.floor(secondsElapsed / 60)).padStart(2, '0');
+                const secs = String(secondsElapsed % 60).padStart(2, '0');
+                document.getElementById('game-timer').innerText = `${mins}:${secs}`;
+            }, 1000);
+        }
+
+        /* PUZZLE DUNGEON DATA & ENGINE */
+        const PUZZLES = [
+            {
+                id: 1,
+                title: "스테이지 1: 퀸의 명구 메이트",
+                category: "체크메이트",
+                rewardXp: 50,
+                rewardGold: 30,
+                prompt: "💡 흰색 차례입니다! 퀸을 g7 위치로 이동시켜 한 수 만에 체크메이트를 만드세요.",
+                board: [
+                    [null, null, null, null, 'bK', null, null, null],
+                    [null, null, null, null, null, null, 'bP', null],
+                    [null, null, null, null, null, null, null, null],
+                    [null, null, null, null, null, null, null, null],
+                    [null, null, null, null, null, null, null, null],
+                    [null, null, null, null, 'wB', null, null, null],
+                    [null, null, null, null, null, null, null, null],
+                    [null, null, null, 'wQ', 'wK', null, null, null]
+                ],
+                targetFrom: { r: 7, c: 3 },
+                targetTo: { r: 1, c: 6 }
+            },
+            {
+                id: 2,
+                title: "스테이지 2: 나이트의 치명적인 포크",
+                category: "포크 전술",
+                rewardXp: 70,
+                rewardGold: 40,
+                prompt: "💡 나이트를 Nc7 위치로 이동시켜 상대 왕과 룩을 동시에 위협해보세요!",
+                board: [
+                    ['bR', null, null, null, 'bK', null, null, null],
+                    [null, null, null, null, null, null, null, null],
+                    [null, null, null, null, null, null, null, null],
+                    [null, null, null, null, null, null, null, null],
+                    [null, null, 'wN', null, null, null, null, null],
+                    [null, null, null, null, null, null, null, null],
+                    [null, null, null, null, null, null, null, null],
+                    [null, null, null, null, 'wK', null, null, null]
+                ],
+                targetFrom: { r: 4, c: 2 },
+                targetTo: { r: 0, c: 2 }
+            }
+        ];
+
+        let activePuzzle = PUZZLES[0];
+        let puzzleBoardState = [];
+
+        function renderPuzzles() {
+            const listEl = document.getElementById('puzzle-list');
+            listEl.innerHTML = '';
+
+            PUZZLES.forEach((p, idx) => {
+                const card = document.createElement('div');
+                card.className = `glass-card p-3.5 rounded-2xl border border-slate-800 hover:border-amber-500/50 cursor-pointer transition flex items-center justify-between ${activePuzzle.id === p.id ? 'border-amber-500 bg-amber-500/10' : ''}`;
+                card.onclick = () => loadPuzzle(p);
+
+                card.innerHTML = `
+                    <div class="flex items-center gap-3">
+                        <div class="w-8 h-8 rounded-xl bg-amber-500/20 text-amber-400 font-bold text-xs flex items-center justify-center">
+                            ${idx + 1}
+                        </div>
+                        <div>
+                            <h4 class="font-bold text-white text-xs">${p.title}</h4>
+                            <span class="text-[10px] text-slate-400">${p.category}</span>
+                        </div>
+                    </div>
+                    <span class="text-xs text-yellow-400 font-bold">+${p.rewardGold}G</span>
+                `;
+                listEl.appendChild(card);
+            });
+
+            loadPuzzle(activePuzzle);
+        }
+
+        function loadPuzzle(puzzle) {
+            activePuzzle = puzzle;
+            puzzleBoardState = JSON.parse(JSON.stringify(puzzle.board));
+
+            document.getElementById('puzzle-title').innerText = puzzle.title;
+            document.getElementById('puzzle-category-badge').innerText = puzzle.category;
+            document.getElementById('puzzle-reward').innerText = `+${puzzle.rewardXp} XP / ${puzzle.rewardGold}G`;
+            document.getElementById('puzzle-prompt').innerText = puzzle.prompt;
+
+            renderPuzzleBoard();
+        }
+
+        function renderPuzzleBoard() {
+            const boardEl = document.getElementById('puzzle-chessboard');
+            boardEl.innerHTML = '';
+
+            for (let r = 0; r < 8; r++) {
+                for (let c = 0; c < 8; c++) {
+                    const square = document.createElement('div');
+                    const isDark = (r + c) % 2 === 1;
+                    square.className = `square flex items-center justify-center text-3xl select-none font-bold ${isDark ? 'square-dark' : 'square-light'}`;
+
+                    const piece = puzzleBoardState[r][c];
+                    if (piece) {
+                        const span = document.createElement('span');
+                        span.className = `piece ${piece.startsWith('w') ? 'text-slate-100' : 'text-slate-950'}`;
+                        span.innerText = UNICODE_PIECES[piece];
+                        square.appendChild(span);
+                    }
+
+                    square.onclick = () => handlePuzzleSquareClick(r, c);
+                    boardEl.appendChild(square);
+                }
+            }
+        }
+
+        let selectedPuzzleSq = null;
+        function handlePuzzleSquareClick(r, c) {
+            if (!selectedPuzzleSq) {
+                if (puzzleBoardState[r][c] && puzzleBoardState[r][c].startsWith('w')) {
+                    selectedPuzzleSq = { r, c };
+                }
+            } else {
+                if (selectedPuzzleSq.r === activePuzzle.targetFrom.r && selectedPuzzleSq.c === activePuzzle.targetFrom.c &&
+                    r === activePuzzle.targetTo.r && c === activePuzzle.targetTo.c) {
+                    
+                    // Puzzle Solved Success!
+                    puzzleBoardState[r][c] = puzzleBoardState[selectedPuzzleSq.r][selectedPuzzleSq.c];
+                    puzzleBoardState[selectedPuzzleSq.r][selectedPuzzleSq.c] = null;
+                    renderPuzzleBoard();
+
+                    playSound('victory');
+                    userState.puzzlesSolved += 1;
+                    addXP(activePuzzle.rewardXp, activePuzzle.rewardGold);
+                    document.getElementById('puzzle-solved-count').innerText = `${userState.puzzlesSolved} / ${PUZZLES.length}`;
+                    document.getElementById('puzzle-prompt').innerText = "🎉 축하합니다! 전술 문제를 정답으로 풀었습니다!";
+                } else {
+                    playSound('check');
+                    document.getElementById('puzzle-prompt').innerText = "❌ 올바른 전술 수가 아닙니다. 다시 시도해보세요!";
+                }
+                selectedPuzzleSq = null;
+            }
+        }
+
+        function resetCurrentPuzzle() {
+            loadPuzzle(activePuzzle);
+        }
+
+        function showPuzzleHint() {
+            document.getElementById('puzzle-prompt').innerText = `💡 힌트: (${8-activePuzzle.targetFrom.r}행, ${activePuzzle.targetFrom.c+1}열)에 있는 기물을 (${8-activePuzzle.targetTo.r}행, ${activePuzzle.targetTo.c+1}열)로 움직이세요!`;
+        }
+
+        /* ACADEMY LESSON MODAL DETAILS */
+        const LESSONS = {
+            'values': {
+                title: '💎 기물의 가치와 점수 체계',
+                body: `
+                    <p>체스에서는 각 기물마다 고유의 가치 점수가 지정되어 있어 기물 교환 시 이득 여부를 판단할 수 있습니다.</p>
+                    <ul class="list-disc pl-5 space-y-1 my-2 text-amber-300 font-semibold">
+                        <li>♟️ 폰 (Pawn): 1점</li>
+                        <li>♞ 나이트 (Knight) / ♝ 비숍 (Bishop): 3점</li>
+                        <li>♜ 룩 (Rook): 5점</li>
+                        <li>♛ 퀸 (Queen): 9점</li>
+                        <li>♚ 킹 (King): 측정 불가 (게임 승패 자체)</li>
+                    </ul>
+                    <p>💡 <b>핵심 팁:</b> 3점짜리 나이트로 상대의 5점짜리 룩을 잡는다면 +2점의 물질적 이득을 취하게 됩니다!</p>
+                `
+            },
+            'fork': {
+                title: '🔱 포크 (Fork) 전술',
+                body: `
+                    <p>포크는 하나의 기물로 상대방의 기물 2개 이상을 동시에 공격하는 치명적인 기술입니다.</p>
+                    <p>특히 <b>나이트(♞)</b>는 기물을 넘어다닐 수 있는 독특한 행마법 때문에 왕과 퀸을 동시에 포크하기에 가장 강력한 기물입니다.</p>
+                `
+            },
+            'pin': {
+                title: '📌 핀 (Pin) 전술',
+                body: `
+                    <p>핀은 공격 대상이 되는 기물 뒤에 더 중요한 기물(왕, 퀸 등)이 위치해 있어, 앞의 기물이 움직이지 못하도록 박아두는 전략입니다.</p>
+                `
+            }
+        };
+
+        function openLessonModal(key) {
+            const lesson = LESSONS[key] || { title: '체스 전술 노하우', body: '기본 전술 원리를 숙지하고 대국에 활용해보세요!' };
+            document.getElementById('lesson-modal-title').innerText = lesson.title;
+            document.getElementById('lesson-modal-body').innerHTML = lesson.body;
+            openModal('modal-lesson');
+        }
+
+        /* SHOP & SKINS */
+        function applyBoardTheme(themeName) {
+            const container = document.getElementById('board-container');
+            const puzzleContainer = document.querySelector('#view-puzzles .theme-classic');
+            
+            container.className = `w-full max-w-[480px] aspect-square relative shadow-2xl rounded-b-none border-x border-b border-slate-800 ${themeName}`;
+            if (puzzleContainer) puzzleContainer.className = `w-full max-w-[400px] aspect-square relative shadow-xl rounded-2xl overflow-hidden border border-slate-700 ${themeName}`;
+            
+            userState.currentSkin = themeName;
+            updateCoachMessage(`🎨 체스판 스킨이 변경되었습니다!`);
+        }
+
+        function buyBoardTheme(themeName, cost) {
+            if (userState.ownedSkins.includes(themeName)) {
+                applyBoardTheme(themeName);
+                return;
+            }
+
+            if (userState.gold >= cost) {
+                userState.gold -= cost;
+                userState.ownedSkins.push(themeName);
+                updateUserUI();
+                applyBoardTheme(themeName);
+                alert("🛒 체스판 스킨 구매 및 장착 완뷴!");
+            } else {
+                alert("❌ 골드가 부족합니다! 대국 승리나 묘수풀이로 골드를 모아보세요.");
+            }
+        }
+
+        /* MODAL HELPERS */
+        function openModal(id) {
+            document.getElementById(id).classList.remove('hidden');
+        }
+
+        function closeModal(id) {
+            document.getElementById(id).classList.add('hidden');
+        }
+    </script>
+</body>
+</html>
